@@ -1,13 +1,13 @@
 $ErrorActionPreference = 'Stop'
-
 try {
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     }
     catch {}
-
-    $ScriptUrl = 'https://github.com/fortbins/windows/releases/latest/download/download.ps1'
-
+    
+    # Скачиваем собранный бандл s.ps1
+    $ScriptUrl = 'https://github.com/fortbins/windows/releases/latest/download/s.ps1'
+    
     if ($EmbeddedScript) {
         Invoke-Expression $EmbeddedScript
     }
