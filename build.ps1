@@ -1,4 +1,4 @@
-﻿$RootPath = $PSScriptRoot
+$RootPath = $PSScriptRoot
 $SrcPath = Join-Path -Path $RootPath -ChildPath "src"
 $OutputFile = Join-Path -Path $RootPath -ChildPath "s.ps1"
 
